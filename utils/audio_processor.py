@@ -6,14 +6,11 @@ import glob
 import yt_dlp
 
 
-# Download directory
 DOWNLOAD_DIR = "downloads"
 os.makedirs(DOWNLOAD_DIR, exist_ok=True)
 
 
-# Check dependencies
-def check_dependencies(require_js_runtime=False):
-
+def check_dependencies():
     ffmpeg_path = shutil.which("ffmpeg")
 
     if not ffmpeg_path:
@@ -21,26 +18,12 @@ def check_dependencies(require_js_runtime=False):
             "FFmpeg is not installed or not available in PATH."
         )
 
-    quickjs_path = None
-
-    if require_js_runtime:
-        quickjs_path = shutil.which("qjs")
-
-        if not quickjs_path:
-            raise RuntimeError(
-                "QuickJS (qjs) is not installed or not available in PATH. "
-                "Check your packages.txt configuration."
-            )
-
-    return quickjs_path, ffmpeg_path
+    return ffmpeg_path
 
 
-# Download YouTube audio
 def download_youtube_audio(url: str) -> str:
-
-    quickjs_path, ffmpeg_path = check_dependencies(
-        require_js_runtime=True
-    )
+    ffmpeg_path = check_dependencies()
+    quickjs_path = shutil.which("qjs")
 
     output_path = os.path.join(
         DOWNLOAD_DIR,
@@ -50,51 +33,47 @@ def download_youtube_audio(url: str) -> str:
     ydl_opts = {
         "format": "bestaudio/best",
         "outtmpl": output_path,
-
-        # JavaScript runtime for YouTube extraction
-        "js_runtimes": {
-            "quickjs": {
-                "path": quickjs_path
-            }
-        },
-
-        # FFmpeg configuration
         "ffmpeg_location": ffmpeg_path,
-
-        # Extract audio as WAV
         "postprocessors": [
             {
                 "key": "FFmpegExtractAudio",
                 "preferredcodec": "wav",
-                "preferredquality": "192",
             }
         ],
-
         "noplaylist": True,
         "quiet": False,
         "no_warnings": False,
-
-        # Retry settings
-        "retries": 5,
-        "fragment_retries": 5,
-        "extractor_retries": 3,
-        "file_access_retries": 3,
+        "retries": 3,
+        "fragment_retries": 3,
+        "extractor_retries": 2,
         "socket_timeout": 30,
-
-        # Avoid reusing incomplete downloads
-        "continuedl": True,
         "overwrites": True,
     }
 
+    # Use QuickJS only if it is installed.
+    if quickjs_path:
+        ydl_opts["js_runtimes"] = {
+            "quickjs": {
+                "path": quickjs_path
+            }
+        }
+
     try:
-
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
+            info = ydl.extract_info(url, download=False)
 
-        filename = os.path.join(
-            DOWNLOAD_DIR,
-            f"{info['id']}.wav"
-        )
+            video_id = info["id"]
+            filename = os.path.join(
+                DOWNLOAD_DIR,
+                f"{video_id}.wav"
+            )
+
+            # Remove an old WAV so it cannot be mistaken
+            # for a successful new download.
+            if os.path.exists(filename):
+                os.remove(filename)
+
+            ydl.download([url])
 
         if not os.path.exists(filename):
             raise FileNotFoundError(
@@ -104,21 +83,27 @@ def download_youtube_audio(url: str) -> str:
         return filename
 
     except Exception as e:
+        error_message = str(e)
+
+        if "403" in error_message or "Forbidden" in error_message:
+            raise RuntimeError(
+                "YouTube blocked the download request from the "
+                "Streamlit Cloud server (HTTP 403). "
+                "Try uploading the audio/video file directly instead."
+            ) from e
 
         raise RuntimeError(
-            f"YouTube audio download failed: {str(e)}"
+            f"YouTube audio download failed: {error_message}"
         ) from e
 
 
-# Convert local audio/video file to WAV using FFmpeg
 def convert_to_wav(input_path: str) -> str:
-
     if not os.path.exists(input_path):
         raise FileNotFoundError(
             f"Input file not found: {input_path}"
         )
 
-    _, ffmpeg_path = check_dependencies()
+    ffmpeg_path = check_dependencies()
 
     output_path = (
         os.path.splitext(input_path)[0] + "_converted.wav"
@@ -136,16 +121,13 @@ def convert_to_wav(input_path: str) -> str:
     ]
 
     try:
-
         subprocess.run(
             command,
             check=True,
             capture_output=True,
             text=True
         )
-
     except subprocess.CalledProcessError as e:
-
         raise RuntimeError(
             f"Audio conversion failed: {e.stderr}"
         ) from e
@@ -153,12 +135,10 @@ def convert_to_wav(input_path: str) -> str:
     return output_path
 
 
-# Split audio into smaller chunks using FFmpeg
 def chunk_audio(
     wav_path: str,
     chunk_minutes: int = 10
 ) -> list:
-
     if chunk_minutes <= 0:
         raise ValueError(
             "chunk_minutes must be greater than zero."
@@ -169,17 +149,12 @@ def chunk_audio(
             f"WAV file not found: {wav_path}"
         )
 
-    _, ffmpeg_path = check_dependencies()
-
+    ffmpeg_path = check_dependencies()
     chunk_seconds = chunk_minutes * 60
 
     base_path = os.path.splitext(wav_path)[0]
+    output_pattern = f"{base_path}_chunk_%03d.wav"
 
-    output_pattern = (
-        f"{base_path}_chunk_%03d.wav"
-    )
-
-    # Remove previous chunks for this audio file
     for old_file in glob.glob(
         f"{base_path}_chunk_*.wav"
     ):
@@ -197,16 +172,13 @@ def chunk_audio(
     ]
 
     try:
-
         subprocess.run(
             command,
             check=True,
             capture_output=True,
             text=True
         )
-
     except subprocess.CalledProcessError as e:
-
         raise RuntimeError(
             f"Audio chunking failed: {e.stderr}"
         ) from e
@@ -223,23 +195,15 @@ def chunk_audio(
     return chunks
 
 
-# Main processing function
 def process_input(source: str) -> list:
-
     if source.startswith(("http://", "https://")):
-
         print("Detected YouTube URL. Downloading audio...")
-
         wav_path = download_youtube_audio(source)
-
     else:
-
-        print("Detected local file. Converting to WAV...")
-
+        print("Detected uploaded/local file. Converting to WAV...")
         wav_path = convert_to_wav(source)
 
     print("Chunking audio...")
-
     chunks = chunk_audio(wav_path)
 
     print(
