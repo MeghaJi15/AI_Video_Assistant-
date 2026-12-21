@@ -28,7 +28,8 @@ def check_dependencies(require_js_runtime=False):
 
         if not quickjs_path:
             raise RuntimeError(
-                "QuickJS (qjs) is not installed or not available in PATH."
+                "QuickJS (qjs) is not installed or not available in PATH. "
+                "Check your packages.txt configuration."
             )
 
     return quickjs_path, ffmpeg_path
@@ -50,7 +51,7 @@ def download_youtube_audio(url: str) -> str:
         "format": "bestaudio/best",
         "outtmpl": output_path,
 
-        # JavaScript runtime
+        # JavaScript runtime for YouTube extraction
         "js_runtimes": {
             "quickjs": {
                 "path": quickjs_path
@@ -65,18 +66,24 @@ def download_youtube_audio(url: str) -> str:
             {
                 "key": "FFmpegExtractAudio",
                 "preferredcodec": "wav",
+                "preferredquality": "192",
             }
         ],
 
         "noplaylist": True,
-        "quiet": True,
+        "quiet": False,
         "no_warnings": False,
 
         # Retry settings
         "retries": 5,
         "fragment_retries": 5,
         "extractor_retries": 3,
+        "file_access_retries": 3,
         "socket_timeout": 30,
+
+        # Avoid reusing incomplete downloads
+        "continuedl": True,
+        "overwrites": True,
     }
 
     try:
