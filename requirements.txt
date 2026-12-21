@@ -24,9 +24,11 @@ langchain-community
 langchain-google-genai
 langchain-mistralai
 mistralai
+langchain-chroma
 
 # RAG and embeddings
 chromadb
+langchain-chroma
 sentence-transformers
 langchain-huggingface
 huggingface-hub
