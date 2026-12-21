@@ -9,7 +9,7 @@ python-dotenv>=1.0.0
 # Video and audio downloading
 yt-dlp[default]
 yt-dlp-ejs
-pydub
+
 ffmpeg-python
 
 # Speech recognition
