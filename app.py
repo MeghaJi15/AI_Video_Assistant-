@@ -7,13 +7,13 @@ from core.summarizer import summarize, generate_title
 from core.extractor import extract_action_items, extract_key_decisions, extract_questions
 from core.rag_engine import build_rag_chain, ask_question
 
-load_dotenv()
-
 import os
 
 
 
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+load_dotenv()
+
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY") or st.secrets.get("GOOGLE_API_KEY")
 
 # ─── Page Config ────────────────────────────────────────────────────────────────
 st.set_page_config(
