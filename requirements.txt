@@ -7,7 +7,7 @@ streamlit-extras>=0.4.0
 python-dotenv>=1.0.0
 
 # Video and audio downloading
-yt-dlp
+yt-dlp[default]
 pydub
 ffmpeg-python
 
