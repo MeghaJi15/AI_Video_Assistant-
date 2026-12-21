@@ -14,12 +14,12 @@ os.makedirs(DOWNLOAD_DIR, exist_ok=True)
 # Check required dependencies
 def check_dependencies():
 
-    deno_path = shutil.which("deno")
+    quickjs_path = shutil.which("qjs")
     ffmpeg_path = shutil.which("ffmpeg")
 
-    if not deno_path:
+    if not quickjs_path:
         raise RuntimeError(
-            "Deno is not installed or not available in PATH."
+            "QuickJS is not installed or not available in PATH."
         )
 
     if not ffmpeg_path:
@@ -27,13 +27,13 @@ def check_dependencies():
             "FFmpeg is not installed or not available in PATH."
         )
 
-    return deno_path, ffmpeg_path
+    return quickjs_path, ffmpeg_path
 
 
 # Download YouTube audio
 def download_youtube_audio(url: str) -> str:
 
-    deno_path, ffmpeg_path = check_dependencies()
+    quickjs_path, ffmpeg_path = check_dependencies()
 
     output_path = os.path.join(
         DOWNLOAD_DIR,
@@ -44,12 +44,15 @@ def download_youtube_audio(url: str) -> str:
         "format": "bestaudio/best",
         "outtmpl": output_path,
 
-        # Enable Deno JavaScript runtime
+        # Enable QuickJS JavaScript runtime
         "js_runtimes": {
-            "deno": {
-                "path": deno_path
+            "quickjs": {
+                "path": quickjs_path
             }
         },
+
+        # Use FFmpeg
+        "ffmpeg_location": ffmpeg_path,
 
         # Extract audio as WAV
         "postprocessors": [
@@ -68,12 +71,10 @@ def download_youtube_audio(url: str) -> str:
         "fragment_retries": 5,
         "extractor_retries": 3,
         "socket_timeout": 30,
-
-        # Use FFmpeg executable
-        "ffmpeg_location": ffmpeg_path,
     }
 
     try:
+
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
 
@@ -90,6 +91,7 @@ def download_youtube_audio(url: str) -> str:
         return filename
 
     except Exception as e:
+
         raise RuntimeError(
             f"YouTube audio download failed: {str(e)}"
         ) from e
