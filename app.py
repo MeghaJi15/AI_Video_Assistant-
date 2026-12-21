@@ -9,6 +9,12 @@ from core.rag_engine import build_rag_chain, ask_question
 
 load_dotenv()
 
+import os
+
+
+
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+
 # ─── Page Config ────────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title="AI Video Assistant",
